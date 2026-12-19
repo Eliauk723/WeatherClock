@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "调试 WeatherClock (ST-Link + OpenOCD)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/WeatherClock.elf",
+            "armToolchainPath": "C:/Users/CZH/AppData/Local/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin",
+            "gdbPath": "C:/Users/CZH/AppData/Local/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin/arm-none-eabi-gdb.exe",
+            "servertype": "openocd",
+            "configFiles": [
+                "interface/stlink.cfg",
+                "cmake/openocd/stm32f4x_500khz.cfg"
+            ],
+            "openOCDLaunchCommands": [
+                "adapter speed 500"
+            ],
+            "runToEntryPoint": "main",
+            "preLaunchTask": "构建固件 (GCC)",
+            "showDevDebugOutput": "none"
+        }
+    ]
+}

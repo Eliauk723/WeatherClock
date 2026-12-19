@@ -4,3 +4,12 @@
 
 # ugreen nas sync
 **/@eaDir
+
+# CMake GCC build
+/build/
+
+# local credentials (copy app/secrets.example.h to app/secrets.h)
+/app/secrets.h
+
+# STM32CubeIDE local state
+/.settings/

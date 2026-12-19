@@ -6,7 +6,7 @@
 #include "tim_delay.h"
 #include "console.h"
 #include "rtc.h"
-#include "aht20.h"
+#include "sht30.h"
 
 void board_lowlevel_init(void)
 {
@@ -36,7 +36,8 @@ void board_init(void)
     printf("[SYS] Build Date: %s %s\n", __DATE__, __TIME__);
     
     rtc_init();
-    aht20_init();
+    if (!sht30_init())
+        printf("[SHT30] init failed\n");
 }
 
 int fputc(int ch, FILE *f)

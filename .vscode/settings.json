@@ -3,5 +3,25 @@
         "*.h": "c"
     },
     "files.autoGuessEncoding": false,
-    "files.encoding": "gb2312"
+    "files.encoding": "gb2312",
+    "[cmake]": {
+        "files.encoding": "utf8"
+    },
+    "[json]": {
+        "files.encoding": "utf8"
+    },
+    "[jsonc]": {
+        "files.encoding": "utf8"
+    },
+    "cmake.cmakePath": "cube-cmake",
+    "cmake.useCMakePresets": "always",
+    "cmake.configureOnOpen": false,
+    "cmake.configureOnEdit": false,
+    "cmake.automaticReconfigure": false,
+    "cmake.environment": {
+        "PATH": "C:/Users/CZH/.vscode/extensions/stmicroelectronics.stm32cube-ide-build-cmake-1.48.0-win32-x64/resources/cube-cmake/win32/x86_64;C:/Users/CZH/AppData/Local/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin;${env:PATH}"
+    },
+    "cmake.configureArgs": [
+        "-DCMAKE_COMMAND=cube-cmake"
+    ]
 }

@@ -10,7 +10,8 @@
                 "driver/tim_delay",
                 "driver/rtc",
                 "driver/console",
-                "driver/aht20",
+                "driver/sht30",
+                "driver/led",
                 "driver/st7789",
                 "driver/esp_at",
                 "firmware/cmsis/core",
@@ -25,13 +26,14 @@
                 "HSE_VALUE=8000000"
             ],
             "windowsSdkVersion": "10.0.26100.0",
-            "compilerPath": "C:/Users/yuanx/Documents/gcc-arm-none-eabi-10.3-2021.10/bin/arm-none-eabi-gcc.exe",
+            "compilerPath": "C:/Users/CZH/AppData/Local/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin/arm-none-eabi-gcc.exe",
             "cStandard": "c99",
             "cppStandard": "c++11",
             "intelliSenseMode": "windows-gcc-arm",
             "browse": {
                 "limitSymbolsToIncludedHeaders": true
-            }
+            },
+            "compileCommands": "${workspaceFolder}/build/compile_commands.json"
         }
     ],
     "version": 4

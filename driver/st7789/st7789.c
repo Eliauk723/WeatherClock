@@ -301,7 +301,7 @@ static void st7789_write_ascii(uint16_t x, uint16_t y, char ch, uint16_t color, 
     if (ch < 0x20 || ch > 0x7E)
         return;
     
-	const uint8_t *model = ascii_get_model(ch, font);
+    const uint8_t *model = ascii_get_model(ch, font);
     if (model)
         st7789_draw_font(x, y, fwidth, fheight, model, color, bg_color);
 }

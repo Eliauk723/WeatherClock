@@ -7,11 +7,12 @@
 #include "timers.h"
 #include "workqueue.h"
 #include "rtc.h"
-#include "aht20.h"
+#include "sht30.h"
 #include "esp_at.h"
 #include "weather.h"
 #include "page.h"
 #include "app.h"
+#include "secrets.h"
 
 #define MILLISECONDS(x) (x)
 #define SECONDS(x)      MILLISECONDS((x) * 1000)
@@ -140,23 +141,23 @@ static void inner_update(void)
 {
     static float last_temperature, last_humidity;
     
-    if (!aht20_start_measurement())
+    if (!sht30_start_measurement())
     {
-        printf("[AHT20] start measurement failed\n");
+        printf("[SHT30] start measurement failed\n");
         return;
     }
     
-    if (!aht20_wait_for_measurement())
+    if (!sht30_wait_for_measurement())
     {
-        printf("[AHT20] wait for measurement failed\n");
+        printf("[SHT30] wait for measurement failed\n");
         return;
     }
     
     float temperature = 0.0f, humidity = 0.0f;
     
-    if (!aht20_read_measurement(&temperature, &humidity))
+    if (!sht30_read_measurement(&temperature, &humidity))
     {
-        printf("[AHT20] read measurement failed\n");
+        printf("[SHT30] read measurement failed\n");
         return;
     }
     
@@ -168,7 +169,7 @@ static void inner_update(void)
     last_temperature = temperature;
     last_humidity = humidity;
     
-    printf("[AHT20] Temperature: %.1f, Humidity: %.1f\n", temperature, humidity);
+    printf("[SHT30] Temperature: %.1f, Humidity: %.1f\n", temperature, humidity);
     main_page_redraw_inner_temperature(temperature);
     main_page_redraw_inner_humidity(humidity);
 }
@@ -178,7 +179,8 @@ static void outdoor_update(void)
     static weather_info_t last_weather = { 0 };
     
     weather_info_t weather = { 0 };
-    const char *weather_url = "https://api.seniverse.com/v3/weather/now.json?key=SfRic8Wmp-Qh3OeFk&location=WTEMH46Z5N09&language=en&unit=c";
+    const char *weather_url = "https://api.seniverse.com/v3/weather/now.json?key=" WEATHER_API_KEY
+                              "&location=fujian%20fuzhou&language=en&unit=c";
     const char *weather_http_response = esp_at_http_get(weather_url);
     if (weather_http_response == NULL)
     {

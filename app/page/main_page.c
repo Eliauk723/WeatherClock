@@ -37,7 +37,7 @@ void main_page_display(void)
         ui_fill_color(125, 165, 224, 304, color_bg_outdoor);
         ui_write_string(192, 189, "C", mkcolor(0, 0, 0), color_bg_outdoor, &font32_maple_bold);
         ui_draw_image(139, 239, &icon_wenduji);
-        main_page_redraw_outdoor_city("合肥");
+        main_page_redraw_outdoor_city("FuZhou");
         main_page_redraw_outdoor_temperature(999.9f);
         main_page_redraw_outdoor_weather_icon(-1);
     } while (0);
@@ -52,7 +52,7 @@ void main_page_redraw_wifi_ssid(const char *ssid)
 
 void main_page_redraw_time(rtc_date_time_t *time)
 {
-    char str[6];
+    char str[8];
     char comma = (time->second % 2 == 0) ? ':' : ' ';
     snprintf(str, sizeof(str), "%02u%c%02u", time->hour, comma, time->minute);
     ui_write_string(25, 42, str, mkcolor(0, 0, 0), color_bg_time, &font76_maple_extrabold);
@@ -60,7 +60,8 @@ void main_page_redraw_time(rtc_date_time_t *time)
 
 void main_page_redraw_date(rtc_date_time_t *date)
 {
-    char str[18];
+    // 日期字段按各自整数类型的最宽十进制位数预留，避免 snprintf 截断。
+    char str[32];
     snprintf(str, sizeof(str), "%04u/%02u/%02u 星期%s", date->year, date->month, date->day,
         date->weekday == 1 ? "一" :
         date->weekday == 2 ? "二" :
@@ -82,7 +83,7 @@ void main_page_redraw_inner_temperature(float temperature)
     
 void main_page_redraw_inner_humidity(float humidity)
 {
-    char str[3];
+    char str[3] = {'-', '-'};
     if (humidity > 0.0f && humidity <= 99.99f)
         snprintf(str, sizeof(str), "%2.0f", humidity);
     ui_write_string(25, 239, str, mkcolor(0, 0, 0), color_bg_inner, &font64_maple_extrabold);
@@ -92,7 +93,7 @@ void main_page_redraw_outdoor_city(const char *city)
 {
     char str[9];
     snprintf(str, sizeof(str), "%s", city);
-    ui_write_string(127, 170, str, mkcolor(0, 0, 0), color_bg_outdoor, &font24_maple_semibold);
+    ui_write_string(127, 170, str, mkcolor(0, 0, 0), color_bg_outdoor, &font24_maple_bold);
 }
 
 void main_page_redraw_outdoor_temperature(float temperature)

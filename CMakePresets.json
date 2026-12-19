@@ -1,0 +1,31 @@
+{
+    "version": 3,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 22,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "weatherclock-st",
+            "displayName": "WeatherClock - ST GCC 15.3.1 + Ninja",
+            "description": "使用现有 STM32Cube for VS Code 工具包构建 STM32F407VET6 固件",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi-gcc.cmake",
+            "cacheVariables": {
+                "CMAKE_MAKE_PROGRAM": "C:/Users/CZH/AppData/Local/stm32cube/bundles/ninja/1.13.2+st.1/bin/ninja.exe",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            },
+            "environment": {
+                "PATH": "C:/Users/CZH/AppData/Local/stm32cube/bundles/gnu-tools-for-stm32/15.3.1+st.1/bin;$penv{PATH}"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "weatherclock-st",
+            "configurePreset": "weatherclock-st"
+        }
+    ]
+}

@@ -1,0 +1,70 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "配置 CMake (GCC)",
+            "type": "process",
+            "command": "C:/Users/CZH/AppData/Local/stm32cube/bundles/cmake/4.4.3+st.1/bin/cmake.exe",
+            "args": [
+                "--preset", "weatherclock-st"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": false
+            }
+        },
+        {
+            "label": "构建固件 (GCC)",
+            "type": "process",
+            "command": "C:/Users/CZH/AppData/Local/stm32cube/bundles/cmake/4.4.3+st.1/bin/cmake.exe",
+            "args": [
+                "--build", "--preset", "weatherclock-st",
+                "--parallel"
+            ],
+            "dependsOn": [
+                "配置 CMake (GCC)"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": false
+            }
+        },
+        {
+            "label": "烧录并校验 (ST-Link + OpenOCD)",
+            "type": "process",
+            "command": "C:/openocd/openocd-v0.12.0-i686-w64-mingw32/bin/openocd.exe",
+            "args": [
+                "-f", "interface/stlink.cfg",
+                "-f", "cmake/openocd/stm32f4x_500khz.cfg",
+                "-c", "adapter speed 500",
+                "-c", "program build/WeatherClock.elf verify reset exit"
+            ],
+            "dependsOn": [
+                "构建固件 (GCC)"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": false
+            }
+        }
+    ]
+}

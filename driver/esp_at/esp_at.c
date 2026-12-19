@@ -324,14 +324,25 @@ static bool parse_cipsntptime_response(const char *response, esp_date_time_t *da
 //	AT+CIPSNTPTIME?
 //	+CIPSNTPTIME:Sun Jul 27 14:07:19 2025
 //	OK
+	// newlib-nano 的 siscanf 不支持 C99 的 %hhu/%hu；先读入 unsigned int 再转换。
 	char weekday_str[8];
 	char month_str[4];
+	unsigned int day, hour, minute, second, year;
 	response = strstr(response, "+CIPSNTPTIME:");
-	if (sscanf(response, "+CIPSNTPTIME:%3s %3s %hhu %hhu:%hhu:%hhu %hu", 
+	if (response == NULL)
+		return false;
+	if (sscanf(response, "+CIPSNTPTIME:%3s %3s %u %u:%u:%u %u", 
 			   weekday_str, month_str, 
-			   &date->day, &date->hour, &date->minute, &date->second, &date->year) != 7)
+			   &day, &hour, &minute, &second, &year) != 7)
+		return false;
+	if (day > 31 || hour > 23 || minute > 59 || second > 59 || year > 9999)
 		return false;
 	
+	date->year = (uint16_t)year;
+	date->day = (uint8_t)day;
+	date->hour = (uint8_t)hour;
+	date->minute = (uint8_t)minute;
+	date->second = (uint8_t)second;
 	date->weekday = weekday_str_to_num(weekday_str);
 	date->month = month_str_to_num(month_str);
 	
