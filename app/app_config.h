@@ -35,6 +35,8 @@ typedef struct
 void app_config_init(void);
 void app_config_lock(void);
 void app_config_unlock(void);
+void app_config_copy(app_config_t *out);
+void app_config_commit(const app_config_t *next);
 const app_config_t *app_config_get(void);
 app_config_t *app_config_mutable(void);
 bool app_config_save(void);

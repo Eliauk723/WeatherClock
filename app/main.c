@@ -22,8 +22,11 @@ static void main_init(void *param)
     ui_init();
     app_apply_brightness();
 
+    app_config_t cfg;
+    app_config_copy(&cfg);
+
     app_input_init();
-    key_init((key_pol_t)app_config_get()->key_polarity, app_handle_key_event);
+    key_init((key_pol_t)cfg.key_polarity, app_handle_key_event);
     cli_init();
 
     welcome_page_display();
@@ -35,16 +38,16 @@ static void main_init(void *param)
         connected = wifi_wait_connect();
     }
 
-    const app_config_t *cfg = app_config_get();
-    const char *init_city = cfg->city_label;
+    app_config_copy(&cfg);
+    const char *init_city = cfg.city_label;
     if (init_city[0] == '\0')
     {
-        const char *cn = weather_city_en_to_cn(cfg->weather_loc);
-        init_city = (cn != NULL) ? cn : cfg->weather_loc;
+        const char *cn = weather_city_en_to_cn(cfg.weather_loc);
+        init_city = (cn != NULL) ? cn : cfg.weather_loc;
     }
     app_main_snapshot_t init_snap = { 0 };
     init_snap.wifi_connected = connected;
-    init_snap.wifi_ssid = connected ? cfg->wifi_ssid : "wifi lost";
+    init_snap.wifi_ssid = connected ? cfg.wifi_ssid : "wifi lost";
     init_snap.city = init_city;
     init_snap.outdoor_code = -1;
     main_page_display(&init_snap);

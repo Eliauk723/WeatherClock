@@ -99,10 +99,11 @@ static void url_encode_location(const char *src, char *dst, size_t dst_size)
 
 static void resolve_display_city(void)
 {
-    const app_config_t *cfg = app_config_get();
-    if (cfg->city_label[0] != '\0')
+    app_config_t cfg;
+    app_config_copy(&cfg);
+    if (cfg.city_label[0] != '\0')
     {
-        snprintf(display_city, sizeof(display_city), "%s", cfg->city_label);
+        snprintf(display_city, sizeof(display_city), "%s", cfg.city_label);
         return;
     }
 
@@ -118,23 +119,24 @@ static void resolve_display_city(void)
         return;
     }
 
-    const char *cn = weather_city_en_to_cn(cfg->weather_loc);
-    snprintf(display_city, sizeof(display_city), "%.31s", (cn != NULL) ? cn : cfg->weather_loc);
+    const char *cn = weather_city_en_to_cn(cfg.weather_loc);
+    snprintf(display_city, sizeof(display_city), "%.31s", (cn != NULL) ? cn : cfg.weather_loc);
 }
 
 static void build_diag_snapshot(app_diag_snapshot_t *snap)
 {
-    const app_config_t *cfg = app_config_get();
+    app_config_t cfg;
+    app_config_copy(&cfg);
     memset(snap, 0, sizeof(*snap));
     snap->wifi_connected = wifi_last_info.connected;
     snprintf(snap->wifi_ssid, sizeof(snap->wifi_ssid), "%.32s",
-             wifi_last_info.connected ? wifi_last_info.ssid : cfg->wifi_ssid);
+             wifi_last_info.connected ? wifi_last_info.ssid : cfg.wifi_ssid);
     snprintf(snap->wifi_ip, sizeof(snap->wifi_ip), "%s", wifi_ip);
     snap->wifi_rssi = wifi_last_info.rssi;
     snap->sht30_valid = sht30_valid;
     snap->inner_temp = cached_inner_temp;
     snap->inner_hum = cached_inner_hum;
-    snap->bright_mode = cfg->bright_mode;
+    snap->bright_mode = cfg.bright_mode;
     snap->bright_percent = ui_get_backlight();
     snap->rtc_lse = rtc_is_using_lse();
     snap->uptime_sec = uptime_seconds;
@@ -145,19 +147,20 @@ static void build_diag_snapshot(app_diag_snapshot_t *snap)
 
 void app_apply_brightness(void)
 {
-    const app_config_t *cfg = app_config_get();
+    app_config_t cfg;
+    app_config_copy(&cfg);
     uint8_t target;
 
-    if (cfg->bright_mode == BRIGHT_MODE_AUTO)
+    if (cfg.bright_mode == BRIGHT_MODE_AUTO)
     {
         if (has_valid_time && (cached_time.hour >= 23u || cached_time.hour < 7u))
-            target = cfg->night_bright;
+            target = cfg.night_bright;
         else
-            target = cfg->day_bright;
+            target = cfg.day_bright;
     }
     else
     {
-        target = cfg->manual_bright;
+        target = cfg.manual_bright;
     }
 
     if (ui_get_backlight() != target)
@@ -225,6 +228,8 @@ void app_prev_page(void)
 
 static void time_sync(void)
 {
+    board_wdt_checkin(WDT_BIT_WORKQUEUE);
+
     uint32_t restart_sync_delay = TIME_SYNC_INTERVAL;
     rtc_date_time_t rtc_date = { 0 };
 
@@ -235,7 +240,9 @@ static void time_sync(void)
     }
 
     esp_date_time_t esp_date = { 0 };
-    if (!esp_at_sntp_get_time(&esp_date))
+    bool got_time = esp_at_sntp_get_time(&esp_date);
+    board_wdt_checkin(WDT_BIT_WORKQUEUE);
+    if (!got_time)
     {
         printf("[SNTP] get time failed\n");
         restart_sync_delay = TIME_SYNC_RETRY_INTERVAL;
@@ -271,7 +278,8 @@ static void wifi_update(void)
 {
     board_wdt_checkin(WDT_BIT_WORKQUEUE);
 
-    const app_config_t *cfg = app_config_get();
+    app_config_t cfg;
+    app_config_copy(&cfg);
     TickType_t now = xTaskGetTickCount();
     esp_wifi_info_t info = { 0 };
 
@@ -283,8 +291,9 @@ static void wifi_update(void)
             (void)wifi_init();
         if (wifi_is_inited())
         {
-            printf("[WIFI] connecting to %s...\n", cfg->wifi_ssid);
-            (void)esp_at_connect_wifi(cfg->wifi_ssid, cfg->wifi_passwd, NULL);
+            printf("[WIFI] connecting to %s...\n", cfg.wifi_ssid);
+            (void)esp_at_connect_wifi(cfg.wifi_ssid, cfg.wifi_passwd, NULL);
+            board_wdt_checkin(WDT_BIT_WORKQUEUE);
         }
     }
 
@@ -297,7 +306,8 @@ static void wifi_update(void)
         printf("[WIFI] retrying wifi_init...\n");
         if (!wifi_init())
             return;
-        (void)esp_at_connect_wifi(cfg->wifi_ssid, cfg->wifi_passwd, NULL);
+        (void)esp_at_connect_wifi(cfg.wifi_ssid, cfg.wifi_passwd, NULL);
+        board_wdt_checkin(WDT_BIT_WORKQUEUE);
     }
 
     if (!esp_at_get_wifi_info(&info))
@@ -319,7 +329,10 @@ static void wifi_update(void)
             wifi_last_reconnect_tick = now;
             printf("[WIFI] AT unresponsive, retrying wifi_init...\n");
             if (wifi_init())
-                (void)esp_at_connect_wifi(cfg->wifi_ssid, cfg->wifi_passwd, NULL);
+            {
+                (void)esp_at_connect_wifi(cfg.wifi_ssid, cfg.wifi_passwd, NULL);
+                board_wdt_checkin(WDT_BIT_WORKQUEUE);
+            }
         }
         return;
     }
@@ -343,8 +356,9 @@ static void wifi_update(void)
         if ((now - wifi_last_reconnect_tick) >= pdMS_TO_TICKS(WIFI_RECONNECT_COOLDOWN))
         {
             wifi_last_reconnect_tick = now;
-            printf("[WIFI] reconnecting to %s...\n", cfg->wifi_ssid);
-            (void)esp_at_connect_wifi(cfg->wifi_ssid, cfg->wifi_passwd, NULL);
+            printf("[WIFI] reconnecting to %s...\n", cfg.wifi_ssid);
+            (void)esp_at_connect_wifi(cfg.wifi_ssid, cfg.wifi_passwd, NULL);
+            board_wdt_checkin(WDT_BIT_WORKQUEUE);
             memset(&info, 0, sizeof(info));
             if (!esp_at_get_wifi_info(&info) || !info.connected)
                 return;
@@ -414,7 +428,7 @@ static void time_update(void)
         return;
 
     /* Keep Tmr Svc strictly non-blocking when UI queue is busy */
-    if (ui_queue_spaces_available() < 8u)
+    if (ui_queue_spaces_available() < 12u)
         return;
 
     if (xSemaphoreTake(page_mutex, 0) != pdPASS)
@@ -532,15 +546,16 @@ static void outdoor_update(void)
     if (!wifi_is_inited() || !wifi_last_info.connected)
         return;
 
-    const app_config_t *cfg = app_config_get();
+    app_config_t cfg;
+    app_config_copy(&cfg);
     char encoded_loc[96];
     char url[256];
-    url_encode_location(cfg->weather_loc, encoded_loc, sizeof(encoded_loc));
+    url_encode_location(cfg.weather_loc, encoded_loc, sizeof(encoded_loc));
 
     /* 1. Fetch current weather (now.json) */
     snprintf(url, sizeof(url),
              "https://api.seniverse.com/v3/weather/now.json?key=%s&location=%s&language=en&unit=c",
-             cfg->weather_key, encoded_loc);
+             cfg.weather_key, encoded_loc);
 
     const char *http_resp = esp_at_http_get(url);
     if (http_resp != NULL)
@@ -586,7 +601,7 @@ static void outdoor_update(void)
     /* 2. Fetch 3-day daily forecast (daily.json) */
     snprintf(url, sizeof(url),
              "https://api.seniverse.com/v3/weather/daily.json?key=%s&location=%s&language=en&unit=c&start=0&days=3",
-             cfg->weather_key, encoded_loc);
+             cfg.weather_key, encoded_loc);
 
     const char *daily_resp = esp_at_http_get(url);
     if (daily_resp != NULL)
@@ -641,29 +656,31 @@ void app_request_wifi_reconnect(void)
 static void app_cycle_brightness(void)
 {
     app_config_lock();
-    app_config_t *cfg = app_config_mutable();
-    if (cfg->bright_mode == BRIGHT_MODE_AUTO)
+    app_config_t cfg;
+    app_config_copy(&cfg);
+    if (cfg.bright_mode == BRIGHT_MODE_AUTO)
     {
-        cfg->bright_mode = BRIGHT_MODE_MANUAL;
-        cfg->manual_bright = 100u;
+        cfg.bright_mode = BRIGHT_MODE_MANUAL;
+        cfg.manual_bright = 100u;
     }
-    else if (cfg->manual_bright >= 80u)
+    else if (cfg.manual_bright >= 80u)
     {
-        cfg->manual_bright = 50u;
+        cfg.manual_bright = 50u;
     }
-    else if (cfg->manual_bright >= 30u)
+    else if (cfg.manual_bright >= 30u)
     {
-        cfg->manual_bright = 15u;
+        cfg.manual_bright = 15u;
     }
-    else if (cfg->manual_bright > 0u)
+    else if (cfg.manual_bright > 0u)
     {
-        cfg->manual_bright = 0u;
+        cfg.manual_bright = 0u;
     }
     else
     {
-        cfg->bright_mode = BRIGHT_MODE_AUTO;
+        cfg.bright_mode = BRIGHT_MODE_AUTO;
     }
-    uint8_t mode = cfg->bright_mode;
+    uint8_t mode = cfg.bright_mode;
+    app_config_commit(&cfg);
     app_config_unlock();
 
     app_apply_brightness();
@@ -677,7 +694,10 @@ static bool app_wake_if_off(void)
     if (ui_get_backlight() == 0u)
     {
         app_config_lock();
-        app_config_mutable()->bright_mode = BRIGHT_MODE_AUTO;
+        app_config_t cfg;
+        app_config_copy(&cfg);
+        cfg.bright_mode = BRIGHT_MODE_AUTO;
+        app_config_commit(&cfg);
         app_config_unlock();
         app_apply_brightness();
         printf("[KEY] wake screen (AUTO %u%%)\n", (unsigned int)ui_get_backlight());
@@ -732,9 +752,11 @@ static void app_process_key_event(key_id_t id, key_event_t evt)
             if (ui_get_backlight() > 0u)
             {
                 app_config_lock();
-                app_config_t *cfg = app_config_mutable();
-                cfg->bright_mode = BRIGHT_MODE_MANUAL;
-                cfg->manual_bright = 0u;
+                app_config_t cfg;
+                app_config_copy(&cfg);
+                cfg.bright_mode = BRIGHT_MODE_MANUAL;
+                cfg.manual_bright = 0u;
+                app_config_commit(&cfg);
                 app_config_unlock();
                 app_apply_brightness();
                 printf("[KEY] PE9 long-press: screen OFF (0%%)\n");
@@ -742,7 +764,10 @@ static void app_process_key_event(key_id_t id, key_event_t evt)
             else
             {
                 app_config_lock();
-                app_config_mutable()->bright_mode = BRIGHT_MODE_AUTO;
+                app_config_t cfg;
+                app_config_copy(&cfg);
+                cfg.bright_mode = BRIGHT_MODE_AUTO;
+                app_config_commit(&cfg);
                 app_config_unlock();
                 app_apply_brightness();
                 printf("[KEY] PE9 long-press: screen ON (AUTO %u%%)\n",
@@ -827,7 +852,8 @@ static unsigned int task_stack_hwm_words(const char *name)
 
 void app_print_status(void)
 {
-    const app_config_t *cfg = app_config_get();
+    app_config_t cfg;
+    app_config_copy(&cfg);
     uint32_t d = uptime_seconds / 86400u;
     uint32_t h = (uptime_seconds % 86400u) / 3600u;
     uint32_t m = (uptime_seconds % 3600u) / 60u;
@@ -843,23 +869,23 @@ void app_print_status(void)
            rtc_is_using_lse() ? "LSE" : "LSI");
     printf("  Wi-Fi     : %s | SSID: %s | IP: %s | RSSI: %d dBm\n",
            wifi_last_info.connected ? "Connected" : "Lost",
-           wifi_last_info.connected ? wifi_last_info.ssid : cfg->wifi_ssid,
+           wifi_last_info.connected ? wifi_last_info.ssid : cfg.wifi_ssid,
            wifi_ip, wifi_last_info.rssi);
     printf("  SHT30     : %s", sht30_valid ? "" : "N/A\n");
     if (sht30_valid)
         printf("%.1f C, %.1f %%\n", cached_inner_temp, cached_inner_hum);
     printf("  Weather   : loc='%s' | key=%s | outdoor=%.1f C (code %d) | forecast=%u days\n",
-           cfg->weather_loc,
-           cfg->weather_key[0] ? "***" : "(empty)",
+           cfg.weather_loc,
+           cfg.weather_key[0] ? "***" : "(empty)",
            cached_outdoor.temperature, cached_outdoor.weather_code,
            (unsigned int)cached_forecast.count);
     printf("  Backlight : %s (%u%%, day=%u%%, night=%u%%)\n",
-           cfg->bright_mode == BRIGHT_MODE_AUTO ? "AUTO" : "MANUAL",
+           cfg.bright_mode == BRIGHT_MODE_AUTO ? "AUTO" : "MANUAL",
            (unsigned int)ui_get_backlight(),
-           (unsigned int)cfg->day_bright, (unsigned int)cfg->night_bright);
+           (unsigned int)cfg.day_bright, (unsigned int)cfg.night_bright);
     printf("  Key PA0   : active-%s (cfg=%u)\n",
            key_is_active_high() ? "HIGH" : "LOW",
-           (unsigned int)cfg->key_polarity);
+           (unsigned int)cfg.key_polarity);
     printf("  ExtKeys   : PE7=%s PE8=%s PE9=%s PE10=%s (pull-up, active-LOW)\n",
            key_get_pin_level(KEY_ID_NEXT)    ? "HIGH" : "LOW",
            key_get_pin_level(KEY_ID_PREV)    ? "HIGH" : "LOW",

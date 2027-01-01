@@ -18,6 +18,7 @@ bool wifi_is_inited(void)
 bool wifi_init(void)
 {
     wifi_inited = false;
+    board_wdt_checkin(WDT_BIT_WORKQUEUE);
 
     if (!esp_at_init())
     {
@@ -25,6 +26,7 @@ bool wifi_init(void)
         return false;
     }
     printf("[AT] inited\n");
+    board_wdt_checkin(WDT_BIT_WORKQUEUE);
 
     if (!esp_at_wifi_init())
     {
@@ -39,6 +41,7 @@ bool wifi_init(void)
         return false;
     }
     printf("[SNTP] inited\n");
+    board_wdt_checkin(WDT_BIT_WORKQUEUE);
 
     wifi_inited = true;
     return true;
@@ -49,10 +52,11 @@ bool wifi_wait_connect(void)
     if (!wifi_inited)
         return false;
 
-    const app_config_t *cfg = app_config_get();
-    printf("[WIFI] connecting to %s\n", cfg->wifi_ssid);
+    app_config_t cfg;
+    app_config_copy(&cfg);
+    printf("[WIFI] connecting to %s\n", cfg.wifi_ssid);
 
-    esp_at_connect_wifi(cfg->wifi_ssid, cfg->wifi_passwd, NULL);
+    esp_at_connect_wifi(cfg.wifi_ssid, cfg.wifi_passwd, NULL);
 
     for (uint32_t t = 0; t < 10u * 1000u; t += 200u)
     {

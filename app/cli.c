@@ -94,11 +94,13 @@ static void cli_handle_line(char *line)
             return;
         }
         app_config_lock();
-        app_config_t *cfg = app_config_mutable();
-        snprintf(cfg->wifi_ssid, sizeof(cfg->wifi_ssid), "%s", argv[1]);
-        snprintf(cfg->wifi_passwd, sizeof(cfg->wifi_passwd), "%s", argv[2]);
+        app_config_t cfg;
+        app_config_copy(&cfg);
+        snprintf(cfg.wifi_ssid, sizeof(cfg.wifi_ssid), "%s", argv[1]);
+        snprintf(cfg.wifi_passwd, sizeof(cfg.wifi_passwd), "%s", argv[2]);
+        app_config_commit(&cfg);
         app_config_save();
-        printf("[CLI] Wi-Fi updated to '%s', reconnecting...\n", cfg->wifi_ssid);
+        printf("[CLI] Wi-Fi updated to '%s', reconnecting...\n", cfg.wifi_ssid);
         app_config_unlock();
         app_request_wifi_reconnect();
     }
@@ -110,14 +112,16 @@ static void cli_handle_line(char *line)
             return;
         }
         app_config_lock();
-        app_config_t *cfg = app_config_mutable();
-        snprintf(cfg->weather_loc, sizeof(cfg->weather_loc), "%s", argv[1]);
+        app_config_t cfg;
+        app_config_copy(&cfg);
+        snprintf(cfg.weather_loc, sizeof(cfg.weather_loc), "%s", argv[1]);
         if (argc >= 3)
-            snprintf(cfg->city_label, sizeof(cfg->city_label), "%s", argv[2]);
+            snprintf(cfg.city_label, sizeof(cfg.city_label), "%s", argv[2]);
         else
-            cfg->city_label[0] = '\0';
+            cfg.city_label[0] = '\0';
+        app_config_commit(&cfg);
         app_config_save();
-        printf("[CLI] city set to '%s', refreshing weather...\n", cfg->weather_loc);
+        printf("[CLI] city set to '%s', refreshing weather...\n", cfg.weather_loc);
         app_config_unlock();
         app_request_refresh();
     }
@@ -129,8 +133,10 @@ static void cli_handle_line(char *line)
             return;
         }
         app_config_lock();
-        app_config_t *cfg = app_config_mutable();
-        snprintf(cfg->weather_key, sizeof(cfg->weather_key), "%s", argv[1]);
+        app_config_t cfg;
+        app_config_copy(&cfg);
+        snprintf(cfg.weather_key, sizeof(cfg.weather_key), "%s", argv[1]);
+        app_config_commit(&cfg);
         app_config_save();
         app_config_unlock();
         printf("[CLI] API key updated, refreshing weather...\n");
@@ -144,33 +150,35 @@ static void cli_handle_line(char *line)
             return;
         }
         app_config_lock();
-        app_config_t *cfg = app_config_mutable();
+        app_config_t cfg;
+        app_config_copy(&cfg);
         if (strcmp(argv[1], "auto") == 0)
         {
-            cfg->bright_mode = BRIGHT_MODE_AUTO;
+            cfg.bright_mode = BRIGHT_MODE_AUTO;
         }
         else if (strcmp(argv[1], "day") == 0 && argc >= 3)
         {
             int v = atoi(argv[2]);
             if (v < 5) v = 5;
             if (v > 100) v = 100;
-            cfg->day_bright = (uint8_t)v;
+            cfg.day_bright = (uint8_t)v;
         }
         else if (strcmp(argv[1], "night") == 0 && argc >= 3)
         {
             int v = atoi(argv[2]);
             if (v < 1) v = 1;
             if (v > 100) v = 100;
-            cfg->night_bright = (uint8_t)v;
+            cfg.night_bright = (uint8_t)v;
         }
         else
         {
             int v = atoi(argv[1]);
             if (v < 0) v = 0;
             if (v > 100) v = 100;
-            cfg->bright_mode = BRIGHT_MODE_MANUAL;
-            cfg->manual_bright = (uint8_t)v;
+            cfg.bright_mode = BRIGHT_MODE_MANUAL;
+            cfg.manual_bright = (uint8_t)v;
         }
+        app_config_commit(&cfg);
         app_config_save();
         app_config_unlock();
         app_apply_brightness();
@@ -195,7 +203,10 @@ static void cli_handle_line(char *line)
             return;
         }
         app_config_lock();
-        app_config_mutable()->key_polarity = pol;
+        app_config_t cfg;
+        app_config_copy(&cfg);
+        cfg.key_polarity = pol;
+        app_config_commit(&cfg);
         key_set_polarity((key_pol_t)pol);
         app_config_save();
         app_config_unlock();
@@ -241,7 +252,9 @@ static void cli_handle_line(char *line)
     {
         if (app_config_reset_factory())
         {
-            key_set_polarity((key_pol_t)app_config_get()->key_polarity);
+            app_config_t cfg;
+            app_config_copy(&cfg);
+            key_set_polarity((key_pol_t)cfg.key_polarity);
             app_apply_brightness();
             app_request_wifi_reconnect();
             app_request_refresh();

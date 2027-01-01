@@ -21,7 +21,7 @@ static void sht30_i2c_hw_init(void)
     GPIO_StructInit(&GPIO_InitStruct);
     GPIO_InitStruct.GPIO_Mode = GPIO_Mode_AF;
     GPIO_InitStruct.GPIO_OType = GPIO_OType_OD;
-    GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_NOPULL;
+    GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_UP;
     GPIO_InitStruct.GPIO_Speed = GPIO_High_Speed;
     GPIO_InitStruct.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_11;
     GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -53,7 +53,7 @@ static void sht30_i2c_bus_unlock(void)
     GPIO_StructInit(&GPIO_InitStruct);
     GPIO_InitStruct.GPIO_Mode = GPIO_Mode_OUT;
     GPIO_InitStruct.GPIO_OType = GPIO_OType_OD;
-    GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_NOPULL;
+    GPIO_InitStruct.GPIO_PuPd = GPIO_PuPd_UP;
     GPIO_InitStruct.GPIO_Speed = GPIO_Medium_Speed;
     GPIO_InitStruct.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_11;
     GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -113,8 +113,25 @@ static bool sht30_wait_event(uint32_t event)
     return true;
 }
 
+static bool sht30_wait_flag_set(uint32_t flag)
+{
+    uint32_t timeout = 1000;
+    while (I2C_GetFlagStatus(I2C2, flag) == RESET && timeout > 0) {
+        tim_delay_us(10);
+        timeout -= 10;
+    }
+    if (timeout <= 0) {
+        sht30_i2c_recover();
+        return false;
+    }
+    return true;
+}
+
 static bool sht30_write_bytes(uint8_t addr, const uint8_t data[], uint32_t length)
 {
+    if (I2C_GetFlagStatus(I2C2, I2C_FLAG_BUSY) == SET)
+        sht30_i2c_recover();
+
     I2C_AcknowledgeConfig(I2C2, ENABLE);
     I2C_GenerateSTART(I2C2, ENABLE);
     if (!sht30_wait_event(I2C_EVENT_MASTER_MODE_SELECT))
@@ -130,7 +147,9 @@ static bool sht30_write_bytes(uint8_t addr, const uint8_t data[], uint32_t lengt
 
     for (uint32_t i = 0; i < length; i++) {
         I2C_SendData(I2C2, data[i]);
-        if (!sht30_wait_event(I2C_EVENT_MASTER_BYTE_TRANSMITTING))
+        uint32_t ev = (i + 1u < length) ? I2C_EVENT_MASTER_BYTE_TRANSMITTING
+                                        : I2C_EVENT_MASTER_BYTE_TRANSMITTED;
+        if (!sht30_wait_event(ev))
             return false;
     }
     if (I2C_GetFlagStatus(I2C2, I2C_FLAG_AF) == SET) {
@@ -144,6 +163,9 @@ static bool sht30_write_bytes(uint8_t addr, const uint8_t data[], uint32_t lengt
 
 static bool sht30_read_bytes(uint8_t addr, uint8_t data[], uint32_t length)
 {
+    if (I2C_GetFlagStatus(I2C2, I2C_FLAG_BUSY) == SET)
+        sht30_i2c_recover();
+
     I2C_AcknowledgeConfig(I2C2, ENABLE);
     I2C_GenerateSTART(I2C2, ENABLE);
     if (!sht30_wait_event(I2C_EVENT_MASTER_MODE_SELECT))
@@ -157,15 +179,40 @@ static bool sht30_read_bytes(uint8_t addr, uint8_t data[], uint32_t length)
         return false;
     }
 
-    for (uint32_t i = 0; i < length; i++) {
-        if (i + 1 == length)
-            I2C_AcknowledgeConfig(I2C2, DISABLE);
+    if (length == 0u) {
+        I2C_GenerateSTOP(I2C2, ENABLE);
+        return true;
+    }
+
+    if (length == 1u) {
+        I2C_AcknowledgeConfig(I2C2, DISABLE);
+        I2C_GenerateSTOP(I2C2, ENABLE);
+        if (!sht30_wait_event(I2C_EVENT_MASTER_BYTE_RECEIVED))
+            return false;
+        data[0] = I2C_ReceiveData(I2C2);
+        I2C_AcknowledgeConfig(I2C2, ENABLE);
+        return true;
+    }
+
+    for (uint32_t i = 0; i < length - 2u; i++) {
         if (!sht30_wait_event(I2C_EVENT_MASTER_BYTE_RECEIVED))
             return false;
         data[i] = I2C_ReceiveData(I2C2);
     }
 
+    if (!sht30_wait_flag_set(I2C_FLAG_BTF))
+        return false;
+
+    taskENTER_CRITICAL();
+    I2C_AcknowledgeConfig(I2C2, DISABLE);
+    data[length - 2u] = I2C_ReceiveData(I2C2);
     I2C_GenerateSTOP(I2C2, ENABLE);
+    taskEXIT_CRITICAL();
+
+    if (!sht30_wait_event(I2C_EVENT_MASTER_BYTE_RECEIVED))
+        return false;
+    data[length - 1u] = I2C_ReceiveData(I2C2);
+
     I2C_AcknowledgeConfig(I2C2, ENABLE);
     return true;
 }

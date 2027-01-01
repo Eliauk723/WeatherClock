@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "FreeRTOS.h"
+#include "task.h"
 #include "semphr.h"
 #include "stm32f4xx.h"
 #include "board.h"
@@ -116,6 +117,26 @@ void app_config_unlock(void)
         (void)xSemaphoreGiveRecursive(cfg_mutex);
 }
 
+void app_config_copy(app_config_t *out)
+{
+    if (out == NULL)
+        return;
+    taskENTER_CRITICAL();
+    *out = current_cfg;
+    taskEXIT_CRITICAL();
+}
+
+void app_config_commit(const app_config_t *next)
+{
+    if (next == NULL)
+        return;
+    app_config_t clean = *next;
+    app_config_sanitize(&clean);
+    taskENTER_CRITICAL();
+    current_cfg = clean;
+    taskEXIT_CRITICAL();
+}
+
 void app_config_init(void)
 {
     if (cfg_mutex == NULL)
@@ -125,7 +146,8 @@ void app_config_init(void)
     }
 
     app_config_lock();
-    app_config_load_defaults(&current_cfg);
+    app_config_t tmp;
+    app_config_load_defaults(&tmp);
     active_slot_idx = -1;
     active_seq = 0;
     loaded_from_flash = false;
@@ -139,12 +161,12 @@ void app_config_init(void)
         {
             active_seq = slots[i].seq;
             active_slot_idx = (int32_t)i;
-            memcpy(&current_cfg, &slots[i].cfg, sizeof(app_config_t));
+            memcpy(&tmp, &slots[i].cfg, sizeof(app_config_t));
             loaded_from_flash = true;
         }
     }
 
-    app_config_sanitize(&current_cfg);
+    app_config_commit(&tmp);
     if (loaded_from_flash)
     {
         printf("[CFG] loaded from Flash Sector 7 (slot %ld, seq %lu)\n",
@@ -217,11 +239,14 @@ static bool flash_program_slot(uint32_t slot_index, const config_slot_t *slot)
 bool app_config_save(void)
 {
     app_config_lock();
-    app_config_sanitize(&current_cfg);
+    app_config_t snap;
+    app_config_copy(&snap);
+    app_config_sanitize(&snap);
+    app_config_commit(&snap);
 
     const config_slot_t *slots = (const config_slot_t *)CFG_FLASH_BASE;
     if (active_slot_idx >= 0 &&
-        memcmp(&slots[active_slot_idx].cfg, &current_cfg, sizeof(app_config_t)) == 0)
+        memcmp(&slots[active_slot_idx].cfg, &snap, sizeof(app_config_t)) == 0)
     {
         app_config_unlock();
         return true;
@@ -231,7 +256,7 @@ bool app_config_save(void)
     memset(&new_slot, 0xFF, sizeof(new_slot));
     new_slot.magic = CFG_MAGIC;
     new_slot.seq = active_seq + 1u;
-    memcpy(&new_slot.cfg, &current_cfg, sizeof(app_config_t));
+    memcpy(&new_slot.cfg, &snap, sizeof(app_config_t));
     new_slot.crc32 = calc_crc32((const uint8_t *)&new_slot, offsetof(config_slot_t, crc32));
 
     uint32_t search_start = (active_slot_idx >= 0) ? (uint32_t)(active_slot_idx + 1) : 0u;
@@ -291,7 +316,9 @@ bool app_config_reset_factory(void)
         app_config_unlock();
         return false;
     }
-    app_config_load_defaults(&current_cfg);
+    app_config_t tmp;
+    app_config_load_defaults(&tmp);
+    app_config_commit(&tmp);
     active_slot_idx = -1;
     active_seq = 0;
     loaded_from_flash = false;
